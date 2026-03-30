@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  mininet:
+    build: .
+    container_name: mininet-sparse-bw
+    privileged: true
+    network_mode: host
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./results:/app/results
+    stdin_open: true
+    tty: true
+    command: bash
