@@ -1,0 +1,322 @@
+{
+  "experiment_info": {
+    "timestamp": "2026-03-30T07:57:53.141520",
+    "scenario": "dctcp_websearch",
+    "scenario_description": "Realistic datacenter traffic based on the DCTCP web search workload (Alizadeh et al., SIGCOMM 2010). Flow sizes sampled from the empirical CDF measured at Microsoft Bing's datacenter. ~53% of flows are under 80KB, ~97% under 10MB, max ~30MB. Generates continuous TCP flows between random host pairs at a target network load.",
+    "k": 4,
+    "n_hosts": 16,
+    "bw_mbps": 100,
+    "measurement_duration": 2,
+    "enable_traffic": true
+  },
+  "ground_truth_stats": {
+    "mean": 90.80541666666667,
+    "std": 13.503836331195748,
+    "min": 14.0,
+    "max": 109.0
+  },
+  "full_measurement_time_s": 624.7131757736206,
+  "sparsity_results": {
+    "10%": {
+      "sample_fraction": 0.1,
+      "num_measurements": 24,
+      "sparse_measurement_time_s": 64.81812763214111,
+      "overhead": {
+        "num_measurements": 24,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.1,
+        "estimated_bytes": 48000000,
+        "estimated_time_s": 48.0,
+        "overhead_reduction": 0.9
+      },
+      "svd": {
+        "rmse": 43.902871088952594,
+        "mae": 36.4460611381474,
+        "mape": 45.445075574967255,
+        "max_error": 142.4462861911947,
+        "median_error": 32.961923278431435,
+        "p90_error": 70.2601054179369,
+        "p95_error": 79.35866340750626,
+        "correlation": 0.009896073226118702
+      },
+      "nmf": {
+        "rmse": 46.727913238562756,
+        "mae": 37.65722277414407,
+        "mape": 50.27388679258921,
+        "max_error": 117.9009347634759,
+        "median_error": 32.11804619253277,
+        "p90_error": 82.62732348367797,
+        "p95_error": 93.06486844590411,
+        "correlation": -0.03684346883072534
+      },
+      "als": {
+        "rmse": 71.96420396474484,
+        "mae": 66.0547658343017,
+        "mape": 74.34004778021398,
+        "max_error": 109.0,
+        "median_error": 73.0800199203101,
+        "p90_error": 93.43137518229251,
+        "p95_error": 93.8,
+        "correlation": 0.06643125911762066
+      }
+    },
+    "20%": {
+      "sample_fraction": 0.2,
+      "num_measurements": 48,
+      "sparse_measurement_time_s": 127.33752226829529,
+      "overhead": {
+        "num_measurements": 48,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.2,
+        "estimated_bytes": 96000000,
+        "estimated_time_s": 96.0,
+        "overhead_reduction": 0.8
+      },
+      "svd": {
+        "rmse": 51.86459865652578,
+        "mae": 40.147280038218575,
+        "mape": 50.91790270462597,
+        "max_error": 221.01782153768397,
+        "median_error": 34.30394044765916,
+        "p90_error": 82.33616865490696,
+        "p95_error": 90.55710971839206,
+        "correlation": 0.06110149263058764
+      },
+      "nmf": {
+        "rmse": 53.96881016522066,
+        "mae": 42.80589785667049,
+        "mape": 52.25266877498079,
+        "max_error": 152.72642968149034,
+        "median_error": 36.26891972273758,
+        "p90_error": 89.5563685582395,
+        "p95_error": 93.4,
+        "correlation": 0.05294491570651397
+      },
+      "als": {
+        "rmse": 52.70366357690154,
+        "mae": 44.85088982080683,
+        "mape": 52.44232194518808,
+        "max_error": 107.28845461214401,
+        "median_error": 44.146549999672644,
+        "p90_error": 89.74557044883866,
+        "p95_error": 93.5,
+        "correlation": 0.03220254677690249
+      }
+    },
+    "30%": {
+      "sample_fraction": 0.3,
+      "num_measurements": 72,
+      "sparse_measurement_time_s": 186.63463306427002,
+      "overhead": {
+        "num_measurements": 72,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.3,
+        "estimated_bytes": 144000000,
+        "estimated_time_s": 144.0,
+        "overhead_reduction": 0.7
+      },
+      "svd": {
+        "rmse": 52.999943780130295,
+        "mae": 42.42223665793124,
+        "mape": 51.438778088211755,
+        "max_error": 160.47689748970876,
+        "median_error": 37.67478522842933,
+        "p90_error": 89.29547491399346,
+        "p95_error": 97.99797671589684,
+        "correlation": 0.048614541541322505
+      },
+      "nmf": {
+        "rmse": 52.78518421358019,
+        "mae": 43.046470833572826,
+        "mape": 55.06500665123614,
+        "max_error": 140.98062659266216,
+        "median_error": 39.315395454805596,
+        "p90_error": 92.70946922101464,
+        "p95_error": 93.47259990770571,
+        "correlation": -0.029011531264399176
+      },
+      "als": {
+        "rmse": 38.52040859618164,
+        "mae": 30.44827060137283,
+        "mape": 35.866603697324855,
+        "max_error": 107.0,
+        "median_error": 28.965421617974158,
+        "p90_error": 61.75252405415557,
+        "p95_error": 68.29733784584073,
+        "correlation": 0.1928097071872876
+      }
+    },
+    "40%": {
+      "sample_fraction": 0.4,
+      "num_measurements": 96,
+      "sparse_measurement_time_s": 250.42263627052307,
+      "overhead": {
+        "num_measurements": 96,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.4,
+        "estimated_bytes": 192000000,
+        "estimated_time_s": 192.0,
+        "overhead_reduction": 0.6
+      },
+      "svd": {
+        "rmse": 76.35090128012759,
+        "mae": 60.59317498069405,
+        "mape": 74.51546785057708,
+        "max_error": 208.413455921472,
+        "median_error": 49.514869322263976,
+        "p90_error": 127.76597339941736,
+        "p95_error": 156.9661782875499,
+        "correlation": 0.09687858142811043
+      },
+      "nmf": {
+        "rmse": 58.514576201999304,
+        "mae": 44.73533481068254,
+        "mape": 55.54713114135,
+        "max_error": 165.620870959987,
+        "median_error": 35.60114843764458,
+        "p90_error": 93.5,
+        "p95_error": 94.67485661393687,
+        "correlation": 0.049183765044004256
+      },
+      "als": {
+        "rmse": 46.01791517439958,
+        "mae": 36.28159871806451,
+        "mape": 44.226859031780535,
+        "max_error": 102.81770491320925,
+        "median_error": 30.335248552249237,
+        "p90_error": 79.75333767596719,
+        "p95_error": 93.67,
+        "correlation": 0.07946483325894631
+      }
+    },
+    "50%": {
+      "sample_fraction": 0.5,
+      "num_measurements": 120,
+      "sparse_measurement_time_s": 314.53152084350586,
+      "overhead": {
+        "num_measurements": 120,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.5,
+        "estimated_bytes": 240000000,
+        "estimated_time_s": 240.0,
+        "overhead_reduction": 0.5
+      },
+      "svd": {
+        "rmse": 86.3556361073635,
+        "mae": 58.06343631534521,
+        "mape": 71.16422295146211,
+        "max_error": 272.7257989498705,
+        "median_error": 33.64074766088788,
+        "p90_error": 157.9885632238186,
+        "p95_error": 193.11738088542555,
+        "correlation": 0.020147647500047182
+      },
+      "nmf": {
+        "rmse": 56.790685774229594,
+        "mae": 41.27991415141343,
+        "mape": 49.17802149578703,
+        "max_error": 248.89569531353953,
+        "median_error": 31.043743811710822,
+        "p90_error": 93.53,
+        "p95_error": 94.515,
+        "correlation": 0.052230650372101554
+      },
+      "als": {
+        "rmse": 17.62287105856166,
+        "mae": 11.013270094535574,
+        "mape": 21.094781671726263,
+        "max_error": 80.45734269132566,
+        "median_error": 6.828123143474706,
+        "p90_error": 26.260240998016144,
+        "p95_error": 36.85588185252818,
+        "correlation": -0.10681214308572295
+      }
+    },
+    "60%": {
+      "sample_fraction": 0.6,
+      "num_measurements": 144,
+      "sparse_measurement_time_s": 375.83673119544983,
+      "overhead": {
+        "num_measurements": 144,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.6,
+        "estimated_bytes": 288000000,
+        "estimated_time_s": 288.0,
+        "overhead_reduction": 0.4
+      },
+      "svd": {
+        "rmse": 114.76478920617774,
+        "mae": 76.69252659208092,
+        "mape": 91.33771540205217,
+        "max_error": 380.76999383569785,
+        "median_error": 39.32526555083213,
+        "p90_error": 198.725327779134,
+        "p95_error": 268.5541534392779,
+        "correlation": 0.06405837135715389
+      },
+      "nmf": {
+        "rmse": 55.86117237662963,
+        "mae": 40.30722421105508,
+        "mape": 49.66243703411717,
+        "max_error": 202.21133441678137,
+        "median_error": 31.031357507267508,
+        "p90_error": 87.41678669476494,
+        "p95_error": 93.525,
+        "correlation": 0.01632924349509362
+      },
+      "als": {
+        "rmse": 34.89625904580852,
+        "mae": 24.57602033337656,
+        "mape": 32.99927622206128,
+        "max_error": 81.83883941619408,
+        "median_error": 15.140880440324267,
+        "p90_error": 61.44368978305231,
+        "p95_error": 68.07696194333268,
+        "correlation": -0.009884627671852343
+      }
+    },
+    "70%": {
+      "sample_fraction": 0.7,
+      "num_measurements": 168,
+      "sparse_measurement_time_s": 436.22841334342957,
+      "overhead": {
+        "num_measurements": 168,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.7,
+        "estimated_bytes": 336000000,
+        "estimated_time_s": 336.0,
+        "overhead_reduction": 0.30000000000000004
+      },
+      "svd": {
+        "rmse": 99.86871324803802,
+        "mae": 67.30411656603006,
+        "mape": 72.25073855946745,
+        "max_error": 300.1950344690964,
+        "median_error": 37.645966038108384,
+        "p90_error": 154.01141631943995,
+        "p95_error": 245.39332142032276,
+        "correlation": -0.009321203139772739
+      },
+      "nmf": {
+        "rmse": 48.225526107513694,
+        "mae": 34.77477349109736,
+        "mape": 38.05427470503529,
+        "max_error": 95.2,
+        "median_error": 19.979304782994028,
+        "p90_error": 93.35249543103795,
+        "p95_error": 93.5,
+        "correlation": -0.08442518348831626
+      },
+      "als": {
+        "rmse": 14.156151978442109,
+        "mae": 7.27226293085118,
+        "mape": 8.933562800310344,
+        "max_error": 46.92460207913175,
+        "median_error": 1.1668163460800258,
+        "p90_error": 27.007281166716734,
+        "p95_error": 37.73372585661921,
+        "correlation": -0.03680501798453302
+      }
+    }
+  }
+}

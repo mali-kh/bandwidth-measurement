@@ -33,18 +33,21 @@ from matrix_completion.completion import (
 # Mininet imports are deferred to avoid requiring Mininet for simulation mode
 def import_mininet_modules():
     """Import Mininet-dependent modules."""
-    global create_network, FatTreeTopo, TrafficGenerator, apply_netem, BandwidthProbe
-    from topology.fat_tree import create_network, FatTreeTopo
-    from traffic.traffic_generator import TrafficGenerator, apply_netem
+    global create_network, FatTreeTopo, enable_stp, TrafficGenerator, apply_netem, load_scenario, BandwidthProbe
+    from topology.fat_tree import create_network, FatTreeTopo, enable_stp
+    from traffic.traffic_generator import TrafficGenerator, apply_netem, load_scenario
     from measurement.bandwidth_probe import BandwidthProbe
 
 
 def run_mininet_experiment(
     k: int = 4,
     bw: int = 100,
+    oversubscription: float = 4,
     sample_fractions: list = [0.1, 0.2, 0.3],
     measurement_duration: int = 2,
     enable_traffic: bool = True,
+    traffic_mode: str = "dynamic",
+    scenario_path: str = None,
     output_dir: str = "results"
 ):
     """
@@ -52,7 +55,7 @@ def run_mininet_experiment(
 
     Args:
         k: Fat-tree k parameter
-        bw: Link bandwidth in Mbps
+        bw: Host-to-edge link bandwidth in Mbps
         sample_fractions: Sparsity levels to test
         measurement_duration: Duration per bandwidth measurement
         enable_traffic: Whether to generate background traffic
@@ -63,7 +66,15 @@ def run_mininet_experiment(
     from mininet.log import setLogLevel
     setLogLevel('info')
 
-    output_path = Path(output_dir)
+    # Load scenario if provided
+    scenario = None
+    if scenario_path:
+        scenario = load_scenario(scenario_path)
+        output_path = Path(output_dir) / scenario['name']
+        traffic_mode = "static"
+        enable_traffic = True
+    else:
+        output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
     print("=" * 60)
@@ -71,9 +82,10 @@ def run_mininet_experiment(
     print("=" * 60)
 
     # Create network
-    print(f"\n[1/6] Creating fat-tree topology (k={k})...")
-    net = create_network(k=k, bw=bw)
+    print(f"\n[1/6] Creating fat-tree topology (k={k}, oversubscription={oversubscription}:1)...")
+    net = create_network(k=k, bw=bw, oversubscription=oversubscription)
     net.start()
+    enable_stp(net)
 
     n_hosts = len(net.hosts)
     print(f"      Network created with {n_hosts} hosts")
@@ -90,19 +102,31 @@ def run_mininet_experiment(
         time.sleep(2)
 
         # Apply NetEm for realistic delays
-        print("\n[3/6] Applying network emulation...")
-        apply_netem(net, delay="2ms")
+        netem_delay = scenario.get('netem_delay', '2ms') if scenario else '2ms'
+        print(f"\n[3/6] Applying network emulation (delay={netem_delay})...")
+        apply_netem(net, delay=netem_delay)
 
         # Start background traffic
         if enable_traffic:
-            print("\n[4/6] Starting background traffic...")
-            traffic_gen.start_continuous_traffic(
-                flows_per_interval=3,
-                interval=5.0,
-                bandwidth_range=(10, 50),
-                duration_range=(5, 15)
-            )
-            time.sleep(5)  # Let traffic stabilize
+            if scenario and scenario.get('traffic_type') == 'dctcp_cdf':
+                print("\n[4/6] Starting DCTCP-distribution traffic...")
+                traffic_gen.start_dctcp_flows(scenario)
+                stabilization = scenario.get('stabilization_s', 15)
+                time.sleep(stabilization)
+            elif traffic_mode == "static":
+                print("\n[4/6] Starting static background traffic...")
+                traffic_gen.start_static_flows(scenario=scenario, duration=600)
+                stabilization = scenario.get('stabilization_s', 10) if scenario else 10
+                time.sleep(stabilization)
+            else:
+                print("\n[4/6] Starting dynamic background traffic...")
+                traffic_gen.start_continuous_traffic(
+                    flows_per_interval=3,
+                    interval=5.0,
+                    bandwidth_range=(10, 50),
+                    duration_range=(5, 15)
+                )
+                time.sleep(5)
 
         # Measure ground truth (full matrix)
         print("\n[5/6] Measuring ground truth (full matrix)...")
@@ -118,9 +142,12 @@ def run_mininet_experiment(
         results = {
             'experiment_info': {
                 'timestamp': datetime.now().isoformat(),
+                'scenario': scenario['name'] if scenario else 'custom',
+                'scenario_description': scenario.get('description', '') if scenario else '',
                 'k': k,
                 'n_hosts': n_hosts,
                 'bw_mbps': bw,
+                'oversubscription': oversubscription,
                 'measurement_duration': measurement_duration,
                 'enable_traffic': enable_traffic
             },
@@ -159,9 +186,13 @@ def run_mininet_experiment(
             # Complete using NMF
             completed_nmf = completer.complete_nmf(sparse_matrix, mask)
 
+            # Complete using ALS
+            completed_als = completer.complete_alternating_least_squares(sparse_matrix, mask)
+
             # Evaluate
             metrics_svd = evaluate_completion(ground_truth, completed_svd, mask)
             metrics_nmf = evaluate_completion(ground_truth, completed_nmf, mask)
+            metrics_als = evaluate_completion(ground_truth, completed_als, mask)
 
             # Compute overhead
             num_measurements = int(np.sum(mask))
@@ -173,12 +204,14 @@ def run_mininet_experiment(
                 'num_measurements': num_measurements,
                 'sparse_measurement_time_s': sparse_measurement_time,
                 'overhead': overhead,
-                'svd': {k: float(v) for k, v in metrics_svd.items()},
-                'nmf': {k: float(v) for k, v in metrics_nmf.items()}
+                'svd': {k_: float(v) for k_, v in metrics_svd.items()},
+                'nmf': {k_: float(v) for k_, v in metrics_nmf.items()},
+                'als': {k_: float(v) for k_, v in metrics_als.items()}
             }
 
-            print(f"      SVD RMSE: {metrics_svd['rmse']:.2f}, MAE: {metrics_svd['mae']:.2f}")
-            print(f"      NMF RMSE: {metrics_nmf['rmse']:.2f}, MAE: {metrics_nmf['mae']:.2f}")
+            print(f"      SVD  RMSE: {metrics_svd['rmse']:.2f}, MAE: {metrics_svd['mae']:.2f}, Corr: {metrics_svd['correlation']:.3f}")
+            print(f"      NMF  RMSE: {metrics_nmf['rmse']:.2f}, MAE: {metrics_nmf['mae']:.2f}, Corr: {metrics_nmf['correlation']:.3f}")
+            print(f"      ALS  RMSE: {metrics_als['rmse']:.2f}, MAE: {metrics_als['mae']:.2f}, Corr: {metrics_als['correlation']:.3f}")
             print(f"      Overhead reduction: {overhead['overhead_reduction']*100:.1f}%")
 
         # Save results
@@ -189,7 +222,12 @@ def run_mininet_experiment(
 
         # Stop traffic
         if enable_traffic:
-            traffic_gen.stop_continuous_traffic()
+            if scenario and scenario.get('traffic_type') == 'dctcp_cdf':
+                traffic_gen.stop_static_flows()
+            elif traffic_mode == "static":
+                traffic_gen.stop_static_flows()
+            else:
+                traffic_gen.stop_continuous_traffic()
 
     finally:
         print("\nStopping network...")
@@ -197,6 +235,221 @@ def run_mininet_experiment(
         net.stop()
 
     return results
+
+
+def run_snapshot_experiment(
+    scenario_path: str,
+    k: int = 4,
+    bw: int = 100,
+    oversubscription: float = 4,
+    sample_fractions: list = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+    measurement_duration: int = 2,
+    ranks: list = [2, 4, 8],
+    num_completion_trials: int = 5,
+    output_dir: str = "results"
+):
+    """
+    Run the frozen snapshot experiment.
+
+    For each snapshot:
+    1. Start long-running flows (random src/dst pairs)
+    2. Measure full ground truth matrix
+    3. Stop flows
+    For all snapshots, run offline completion at various sparsity levels.
+
+    Args:
+        scenario_path: Path to snapshot scenario JSON config
+        k: Fat-tree k parameter
+        bw: Host-to-edge link bandwidth in Mbps
+        sample_fractions: Sparsity levels to test
+        measurement_duration: Duration per iperf measurement
+        ranks: Rank values to test for completion
+        num_completion_trials: Random trials per sparsity level
+        output_dir: Directory for results
+    """
+    import_mininet_modules()
+    from mininet.log import setLogLevel
+    setLogLevel('info')
+
+    scenario = load_scenario(scenario_path)
+    num_snapshots = scenario.get('num_snapshots', 5)
+    num_flows = scenario.get('num_concurrent_flows', 30)
+    stabilization = scenario.get('stabilization_s', 15)
+    netem_delay = scenario.get('netem_delay', '1ms')
+    flow_duration = scenario.get('flow_duration_s', 600)
+
+    output_path = Path(output_dir) / scenario['name']
+    output_path.mkdir(parents=True, exist_ok=True)
+    (output_path / "data").mkdir(parents=True, exist_ok=True)
+
+    print("=" * 60)
+    print(f"Frozen Snapshot Experiment: {scenario['name']}")
+    print(f"  {num_snapshots} snapshots, {num_flows} flows each")
+    print("=" * 60)
+
+    # Phase 1: Measure ground truth for each snapshot
+    print(f"\n[Phase 1] Creating network and measuring {num_snapshots} snapshots...")
+    net = create_network(k=k, bw=bw, oversubscription=oversubscription)
+    net.start()
+    enable_stp(net)
+
+    n_hosts = len(net.hosts)
+    probe = BandwidthProbe(net, output_dir=str(output_path / "data"))
+    traffic_gen = TrafficGenerator(net)
+
+    probe.start_iperf_servers()
+    traffic_gen.start_iperf_servers_all()
+    time.sleep(2)
+
+    apply_netem(net, delay=netem_delay)
+
+    ground_truths = []
+
+    try:
+        for snap_idx in range(num_snapshots):
+            print(f"\n  --- Snapshot {snap_idx + 1}/{num_snapshots} ---")
+
+            # Start flows for this snapshot
+            flows_info = traffic_gen.start_snapshot_flows(
+                num_flows=num_flows,
+                duration=flow_duration,
+                seed=snap_idx * 42
+            )
+            time.sleep(stabilization)
+
+            # Measure ground truth
+            print(f"      Measuring ground truth...")
+            gt = probe.measure_full_matrix(duration=measurement_duration)
+            ground_truths.append(gt)
+
+            # Save ground truth
+            probe.save_matrix(gt, f"ground_truth_snap{snap_idx}.json")
+
+            gt_nonzero = gt[gt > 0]
+            print(f"      Stats: mean={np.mean(gt_nonzero):.1f}, std={np.std(gt_nonzero):.1f}, "
+                  f"min={np.min(gt_nonzero):.1f}, max={np.max(gt_nonzero):.1f}")
+
+            # Stop flows before next snapshot
+            traffic_gen.stop_static_flows()
+            time.sleep(5)
+
+    finally:
+        print("\nStopping network...")
+        probe.stop_iperf_servers()
+        net.stop()
+
+    # Phase 2: Offline completion on all snapshots
+    print(f"\n[Phase 2] Running offline completion...")
+
+    all_results = {
+        'experiment_info': {
+            'timestamp': datetime.now().isoformat(),
+            'scenario': scenario['name'],
+            'scenario_description': scenario.get('description', ''),
+            'k': k,
+            'n_hosts': n_hosts,
+            'bw_mbps': bw,
+            'oversubscription': oversubscription,
+            'num_snapshots': num_snapshots,
+            'num_concurrent_flows': num_flows,
+            'num_completion_trials': num_completion_trials,
+            'ranks_tested': ranks,
+            'sample_fractions': sample_fractions
+        },
+        'snapshots': []
+    }
+
+    for snap_idx, gt in enumerate(ground_truths):
+        print(f"\n  --- Completion for Snapshot {snap_idx + 1} ---")
+
+        gt_nonzero = gt[gt > 0]
+        snap_result = {
+            'snapshot_idx': snap_idx,
+            'ground_truth_stats': {
+                'mean': float(np.mean(gt_nonzero)),
+                'std': float(np.std(gt_nonzero)),
+                'min': float(np.min(gt_nonzero)),
+                'max': float(np.max(gt_nonzero))
+            },
+            'completion_results': {}
+        }
+
+        for rank in ranks:
+            completer = MatrixCompletion(rank=rank, max_iter=200, tol=1e-5)
+
+            for frac in sample_fractions:
+                key = f"rank{rank}_{int(frac*100)}pct"
+                trial_metrics = {'svd': [], 'nmf': [], 'als': []}
+
+                for trial in range(num_completion_trials):
+                    np.random.seed(snap_idx * 1000 + trial * 100 + int(frac * 100))
+                    sparse, mask = simulate_sparse_sampling(gt, frac)
+
+                    c_svd = completer.complete_svd(sparse, mask)
+                    c_nmf = completer.complete_nmf(sparse, mask)
+                    c_als = completer.complete_alternating_least_squares(sparse, mask)
+
+                    for method, completed in [('svd', c_svd), ('nmf', c_nmf), ('als', c_als)]:
+                        m = evaluate_completion(gt, completed, mask)
+                        trial_metrics[method].append(
+                            {k_: float(v) for k_, v in m.items()}
+                        )
+
+                entry = {'fraction': frac, 'rank': rank}
+                for method in ['svd', 'nmf', 'als']:
+                    entry[method] = {
+                        'rmse': float(np.nanmean([t['rmse'] for t in trial_metrics[method]])),
+                        'mae': float(np.nanmean([t['mae'] for t in trial_metrics[method]])),
+                        'correlation': float(np.nanmean([t['correlation'] for t in trial_metrics[method]])),
+                        'median_error': float(np.nanmean([t['median_error'] for t in trial_metrics[method]]))
+                    }
+                snap_result['completion_results'][key] = entry
+
+        all_results['snapshots'].append(snap_result)
+
+    # Aggregate across snapshots
+    print(f"\n[Phase 3] Aggregating results across snapshots...")
+    agg = {}
+    for rank in ranks:
+        for frac in sample_fractions:
+            key = f"rank{rank}_{int(frac*100)}pct"
+            for method in ['svd', 'nmf', 'als']:
+                agg_key = f"{key}_{method}"
+                vals = [s['completion_results'][key][method] for s in all_results['snapshots']]
+                agg[agg_key] = {
+                    'fraction': frac,
+                    'rank': rank,
+                    'method': method,
+                    'rmse': float(np.mean([v['rmse'] for v in vals])),
+                    'mae': float(np.mean([v['mae'] for v in vals])),
+                    'correlation': float(np.nanmean([v['correlation'] for v in vals])),
+                    'median_error': float(np.mean([v['median_error'] for v in vals]))
+                }
+    all_results['aggregated'] = agg
+
+    # Print summary
+    print(f"\n{'Frac':>5} {'Rank':>5} {'Method':>6} {'RMSE':>8} {'MAE':>8} {'Corr':>8}")
+    print("-" * 48)
+    for rank in ranks:
+        for frac in sample_fractions:
+            best_corr = -99
+            best_line = ""
+            for method in ['svd', 'nmf', 'als']:
+                agg_key = f"rank{rank}_{int(frac*100)}pct_{method}"
+                r = agg[agg_key]
+                line = f"{frac*100:>4.0f}% {rank:>5} {method:>6} {r['rmse']:>8.2f} {r['mae']:>8.2f} {r['correlation']:>8.3f}"
+                if r['correlation'] > best_corr:
+                    best_corr = r['correlation']
+                    best_line = line
+            print(best_line)
+
+    # Save results
+    results_file = output_path / "experiment_results.json"
+    with open(results_file, 'w') as f:
+        json.dump(all_results, f, indent=2)
+    print(f"\nResults saved to {results_file}")
+
+    return all_results
 
 
 def run_simulation_experiment(
@@ -326,7 +579,7 @@ def main():
         description='Run sparse bandwidth estimation experiments'
     )
     parser.add_argument(
-        '--mode', choices=['mininet', 'simulation'], default='simulation',
+        '--mode', choices=['mininet', 'simulation', 'snapshot'], default='simulation',
         help='Experiment mode (default: simulation)'
     )
     parser.add_argument(
@@ -339,7 +592,11 @@ def main():
     )
     parser.add_argument(
         '--bw', type=int, default=100,
-        help='Link bandwidth in Mbps (default: 100)'
+        help='Host-to-edge link bandwidth in Mbps (default: 100)'
+    )
+    parser.add_argument(
+        '--oversubscription', type=float, default=4,
+        help='Edge oversubscription ratio (default: 4 for 4:1, matching Jupiter Evolving)'
     )
     parser.add_argument(
         '--fractions', type=float, nargs='+',
@@ -355,18 +612,41 @@ def main():
         help='Disable background traffic in Mininet mode'
     )
     parser.add_argument(
+        '--traffic-mode', choices=['static', 'dynamic'], default='static',
+        help='Traffic mode: static (fixed flows) or dynamic (random changing flows)'
+    )
+    parser.add_argument(
+        '--scenario', type=str, default=None,
+        help='Path to scenario JSON config file (overrides --traffic-mode)'
+    )
+    parser.add_argument(
         '--output', type=str, default='results',
         help='Output directory (default: results)'
     )
 
     args = parser.parse_args()
 
-    if args.mode == 'mininet':
+    if args.mode == 'snapshot':
+        if not args.scenario:
+            print("Error: --scenario is required for snapshot mode")
+            sys.exit(1)
+        run_snapshot_experiment(
+            scenario_path=args.scenario,
+            k=args.k,
+            bw=args.bw,
+            oversubscription=args.oversubscription,
+            sample_fractions=args.fractions,
+            output_dir=args.output
+        )
+    elif args.mode == 'mininet':
         run_mininet_experiment(
             k=args.k,
             bw=args.bw,
+            oversubscription=args.oversubscription,
             sample_fractions=args.fractions,
             enable_traffic=not args.no_traffic,
+            traffic_mode=args.traffic_mode,
+            scenario_path=args.scenario,
             output_dir=args.output
         )
     else:

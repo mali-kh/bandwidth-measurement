@@ -1,0 +1,45 @@
+\documentclass[10pt, letterpaper]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage[style=ieee, backend=biber]{biblatex}
+\usepackage{xcolor}
+\usepackage{amssymb}
+\addbibresource{references.bib}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+
+\newcommand{\done}{$\blacksquare$}
+\newcommand{\todo}{$\square$}
+
+\begin{document}
+
+{\centering
+\textbf{\large Sparse Bandwidth Estimation for Network-Aware DAG Scheduling}\\[4pt]
+Checkin \#2, CSCI~656\\[4pt]
+Mohammadali Khodabandehlou \quad (\texttt{mk40089@usc.edu})\\
+Instructor: Prof.\ Ramesh Govindan\\[4pt]
+\url{https://github.com/malikhk/bandwidth-measurement}\\[6pt]
+}
+
+\textbf{Solution Approach.}
+We investigate whether sparse active measurements combined with matrix completion can recover the full $N \times N$ available bandwidth matrix in a datacenter network from a small fraction of pairwise probes. We implemented three completion methods (SVD, NMF, ALS) and evaluated them on Mininet-emulated fat-tree topologies with frozen traffic snapshots. Our initial experiments used iperf3 TCP throughput tests, but we discovered a fundamental limitation: iperf is \emph{intrusive}, meaning each probe creates a full TCP flow that competes for bandwidth with existing traffic, distorting both the measured pair and neighboring flows. This produced an internally inconsistent ground truth matrix, limiting ALS correlation to ${\sim}0.88$ even at 70\% sampling on a 16-host topology.
+
+To address this, we shifted to SPRUCE~\cite{strauss2003spruce}, a non-intrusive packet-pair technique that estimates available bandwidth from inter-packet gap dispersion without consuming link capacity. On a 32-host Clos topology with 100 concurrent flows, ALS with SPRUCE measurements achieves 0.90 correlation at 20\% sampling (80\% overhead reduction) and 0.95 at 50\%. This confirms that the measurement tool matters as much as the completion algorithm. Key additional findings: (1) the optimal matrix rank is tightly coupled to traffic complexity (rank 2 for bimodal traffic, rank 8 for multi-tier contention), and (2) ALS consistently outperforms SVD and NMF because it minimizes error only on observed entries with regularization, avoiding error propagation.
+
+\textbf{Checklist.}
+\begin{itemize}[nosep, leftmargin=1.2em]
+  \item[\done] Mininet fat-tree topology with configurable oversubscription  \item[\done] Traffic generator: static, DCTCP-distributed, frozen snapshots  \item[\done] iperf-based bandwidth probing and full/sparse matrix measurement  \item[\done] Matrix completion: SVD, NMF, ALS implementations  \item[\done] SPRUCE packet-pair probing implementation  \item[\done] Experiments: 4 iperf scenarios + 1 SPRUCE scenario, accuracy/overhead analysis  \item[\todo] eBPF passive signal collection (RTT, retransmissions, drops) -- by Week 1  \item[\todo] Path-to-link tomography: infer link bottlenecks from path signals -- by Week 2  \item[\todo] Hybrid active + passive decision logic -- by Week 2  \item[\todo] DAG workload generator and task-aware measurement -- by Week 3  \item[\todo] Full comparative evaluation and final report -- by Week 4\end{itemize}
+
+\textbf{Experimentation Plan.}
+We will evaluate five measurement strategies: (1)~full-mesh active probing (baseline), (2)~sparse active probing + matrix completion (current system), (3)~passive-only using eBPF signals, (4)~hybrid passive + selective active probing, and (5)~task-aware probing that measures only links relevant to pending DAG placements. All strategies will be tested on the 32-host Clos topology under frozen snapshots with 50 to 100 concurrent flows drawn from the DCTCP distribution.
+
+The primary metrics are: \emph{estimation accuracy} (RMSE, MAE, Pearson correlation vs.\ ground truth), \emph{measurement overhead} (number of probes, bytes transmitted, wall-clock time), and \emph{scheduling quality} (DAG makespan, task completion time when using estimated vs.\ true bandwidth for placement). We will sweep sampling fractions from 10\% to 70\% and test rank values 2, 4, and 8 for the matrix completion methods.
+
+The planned experiments are: (a)~eBPF signal quality: correlate passive RTT/retransmission signals with SPRUCE ground truth to assess proxy accuracy; (b)~hybrid trigger policy: measure how often passive signals are sufficient vs.\ when active probes must be triggered, and the resulting overhead; (c)~task-aware overhead: compare full-matrix estimation against probing only candidate links for synthetic DAG workloads of varying fan-out; (d)~end-to-end scheduling: run DAG workflows using each strategy's bandwidth estimates and compare makespan against an oracle scheduler with perfect information.
+
+\printbibliography
+
+\end{document}

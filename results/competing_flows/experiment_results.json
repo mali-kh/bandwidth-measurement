@@ -1,0 +1,322 @@
+{
+  "experiment_info": {
+    "timestamp": "2026-03-30T06:15:31.893463",
+    "scenario": "competing_flows",
+    "scenario_description": "12 TCP flows designed to share edge uplinks and core paths, creating TCP fairness competition. Multiple flows funnel through the same edge switch uplinks (e11 gets 3 flows, e12/e21/e31/e41 get 2 each). Produces a richer bandwidth distribution with ~4 tiers: ~94, ~50, ~33, ~25 Mbps depending on contention level.",
+    "k": 4,
+    "n_hosts": 16,
+    "bw_mbps": 100,
+    "measurement_duration": 2,
+    "enable_traffic": true
+  },
+  "ground_truth_stats": {
+    "mean": 45.713662500000005,
+    "std": 44.13758680656349,
+    "min": 0.235,
+    "max": 95.1
+  },
+  "full_measurement_time_s": 886.369332075119,
+  "sparsity_results": {
+    "10%": {
+      "sample_fraction": 0.1,
+      "num_measurements": 24,
+      "sparse_measurement_time_s": 67.23344326019287,
+      "overhead": {
+        "num_measurements": 24,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.1,
+        "estimated_bytes": 48000000,
+        "estimated_time_s": 48.0,
+        "overhead_reduction": 0.9
+      },
+      "svd": {
+        "rmse": 47.972045372146816,
+        "mae": 39.20745889753845,
+        "mape": 2109.356566198769,
+        "max_error": 123.38598435927882,
+        "median_error": 34.9363912134077,
+        "p90_error": 80.60125504382253,
+        "p95_error": 93.4094960155174,
+        "correlation": 0.2877508794178571
+      },
+      "nmf": {
+        "rmse": 49.86787741330823,
+        "mae": 39.829164001222836,
+        "mape": 2119.4193950996187,
+        "max_error": 114.5266933113521,
+        "median_error": 36.13879251268219,
+        "p90_error": 82.33838747518413,
+        "p95_error": 91.44784987321142,
+        "correlation": 0.24849672806335873
+      },
+      "als": {
+        "rmse": 47.040054476069,
+        "mae": 35.11662230430214,
+        "mape": 613.8702495341087,
+        "max_error": 93.006633153694,
+        "median_error": 29.801871302741247,
+        "p90_error": 87.34016171243948,
+        "p95_error": 90.39608428700177,
+        "correlation": 0.4041211546737245
+      }
+    },
+    "20%": {
+      "sample_fraction": 0.2,
+      "num_measurements": 48,
+      "sparse_measurement_time_s": 127.98066353797913,
+      "overhead": {
+        "num_measurements": 48,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.2,
+        "estimated_bytes": 96000000,
+        "estimated_time_s": 96.0,
+        "overhead_reduction": 0.8
+      },
+      "svd": {
+        "rmse": 62.62166903356449,
+        "mae": 51.77739680843663,
+        "mape": 2898.816010117981,
+        "max_error": 185.91710884317462,
+        "median_error": 46.2535872549018,
+        "p90_error": 94.92533550534823,
+        "p95_error": 121.71248757100179,
+        "correlation": 0.042950229329558914
+      },
+      "nmf": {
+        "rmse": 67.27959036638775,
+        "mae": 52.15148313744839,
+        "mape": 3128.651882888251,
+        "max_error": 200.14498715805536,
+        "median_error": 56.054431455108514,
+        "p90_error": 94.57000000000001,
+        "p95_error": 123.48969941694172,
+        "correlation": -0.055908223555722086
+      },
+      "als": {
+        "rmse": 57.47496880920945,
+        "mae": 49.93767913061597,
+        "mape": 2234.9831797904512,
+        "max_error": 121.41677720595003,
+        "median_error": 50.5604785168815,
+        "p90_error": 89.4995340141434,
+        "p95_error": 93.87247255477835,
+        "correlation": -0.17985723342750706
+      }
+    },
+    "30%": {
+      "sample_fraction": 0.3,
+      "num_measurements": 72,
+      "sparse_measurement_time_s": 195.646066904068,
+      "overhead": {
+        "num_measurements": 72,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.3,
+        "estimated_bytes": 144000000,
+        "estimated_time_s": 144.0,
+        "overhead_reduction": 0.7
+      },
+      "svd": {
+        "rmse": 71.7482777628385,
+        "mae": 58.115033038936375,
+        "mape": 3355.0096278529586,
+        "max_error": 241.63253715505678,
+        "median_error": 50.4298906574464,
+        "p90_error": 115.985579879129,
+        "p95_error": 133.72659059797755,
+        "correlation": -0.1123072248686269
+      },
+      "nmf": {
+        "rmse": 64.11486293095486,
+        "mae": 50.78031843402827,
+        "mape": 3222.916558050626,
+        "max_error": 145.9249709891341,
+        "median_error": 55.67673070088057,
+        "p90_error": 94.93098195340798,
+        "p95_error": 99.61953667413323,
+        "correlation": 0.007806387872050117
+      },
+      "als": {
+        "rmse": 59.84153881691167,
+        "mae": 51.53234740457511,
+        "mape": 2894.7106637028305,
+        "max_error": 117.83874298324535,
+        "median_error": 54.016676558523,
+        "p90_error": 89.18039837243445,
+        "p95_error": 94.65516619955075,
+        "correlation": -0.23747043840331666
+      }
+    },
+    "40%": {
+      "sample_fraction": 0.4,
+      "num_measurements": 96,
+      "sparse_measurement_time_s": 251.52210354804993,
+      "overhead": {
+        "num_measurements": 96,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.4,
+        "estimated_bytes": 192000000,
+        "estimated_time_s": 192.0,
+        "overhead_reduction": 0.6
+      },
+      "svd": {
+        "rmse": 77.85981120638013,
+        "mae": 62.7989717246382,
+        "mape": 2948.791610115032,
+        "max_error": 188.42402270760374,
+        "median_error": 55.451634955837854,
+        "p90_error": 131.97762711012587,
+        "p95_error": 143.21396646267516,
+        "correlation": -0.06366830678107338
+      },
+      "nmf": {
+        "rmse": 73.62160572039772,
+        "mae": 58.354219362718396,
+        "mape": 3332.2082631184967,
+        "max_error": 186.07437163465684,
+        "median_error": 57.87995243039846,
+        "p90_error": 110.6168863324227,
+        "p95_error": 133.51527036484129,
+        "correlation": -0.041246658047571653
+      },
+      "als": {
+        "rmse": 61.20287476012892,
+        "mae": 49.89711831387248,
+        "mape": 3401.675588586822,
+        "max_error": 101.95976797080924,
+        "median_error": 51.82463497068502,
+        "p90_error": 91.76571191412407,
+        "p95_error": 92.53600350960771,
+        "correlation": -0.26397901009026714
+      }
+    },
+    "50%": {
+      "sample_fraction": 0.5,
+      "num_measurements": 120,
+      "sparse_measurement_time_s": 322.32438135147095,
+      "overhead": {
+        "num_measurements": 120,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.5,
+        "estimated_bytes": 240000000,
+        "estimated_time_s": 240.0,
+        "overhead_reduction": 0.5
+      },
+      "svd": {
+        "rmse": 88.2421853833016,
+        "mae": 70.92027242043687,
+        "mape": 2948.8349988091095,
+        "max_error": 273.91313837007874,
+        "median_error": 64.58341254977098,
+        "p90_error": 150.75558878694025,
+        "p95_error": 166.00892588918424,
+        "correlation": 0.07042181542648245
+      },
+      "nmf": {
+        "rmse": 74.08316504954234,
+        "mae": 58.598729444794614,
+        "mape": 2909.1969417856267,
+        "max_error": 220.09247443679433,
+        "median_error": 71.02732866890449,
+        "p90_error": 99.94090300055886,
+        "p95_error": 113.92697538928344,
+        "correlation": -0.03567662164919203
+      },
+      "als": {
+        "rmse": 57.66890608055774,
+        "mae": 46.99854856298463,
+        "mape": 2883.2183255348205,
+        "max_error": 116.16185478175498,
+        "median_error": 38.14680325302194,
+        "p90_error": 92.07135321203094,
+        "p95_error": 92.74169231263437,
+        "correlation": -0.12498459447971352
+      }
+    },
+    "60%": {
+      "sample_fraction": 0.6,
+      "num_measurements": 144,
+      "sparse_measurement_time_s": 378.64741921424866,
+      "overhead": {
+        "num_measurements": 144,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.6,
+        "estimated_bytes": 288000000,
+        "estimated_time_s": 288.0,
+        "overhead_reduction": 0.4
+      },
+      "svd": {
+        "rmse": 96.84840192633806,
+        "mae": 76.29501783187008,
+        "mape": 3046.8179976454207,
+        "max_error": 253.9384270255981,
+        "median_error": 74.49808395737014,
+        "p90_error": 175.063487919549,
+        "p95_error": 205.04375646494032,
+        "correlation": -0.02531266460732305
+      },
+      "nmf": {
+        "rmse": 74.27842387005701,
+        "mae": 54.72507476227093,
+        "mape": 2558.713380516725,
+        "max_error": 279.72631770395543,
+        "median_error": 48.271195445844114,
+        "p90_error": 97.12508087824446,
+        "p95_error": 130.3974515427978,
+        "correlation": -0.021500459618394818
+      },
+      "als": {
+        "rmse": 56.228931905153104,
+        "mae": 40.30135435714263,
+        "mape": 2885.1826922800087,
+        "max_error": 99.73630694769062,
+        "median_error": 24.374354270637113,
+        "p90_error": 91.45183483987196,
+        "p95_error": 92.07959672823492,
+        "correlation": -0.06865806870769513
+      }
+    },
+    "70%": {
+      "sample_fraction": 0.7,
+      "num_measurements": 168,
+      "sparse_measurement_time_s": 447.5135588645935,
+      "overhead": {
+        "num_measurements": 168,
+        "full_mesh_measurements": 240,
+        "measurement_ratio": 0.7,
+        "estimated_bytes": 336000000,
+        "estimated_time_s": 336.0,
+        "overhead_reduction": 0.30000000000000004
+      },
+      "svd": {
+        "rmse": 114.38074405685947,
+        "mae": 79.58674094822885,
+        "mape": 3032.501009604578,
+        "max_error": 385.5167315788634,
+        "median_error": 53.2428218169305,
+        "p90_error": 177.89270024048454,
+        "p95_error": 281.3109998811194,
+        "correlation": -0.02477583900148267
+      },
+      "nmf": {
+        "rmse": 77.49351966301991,
+        "mae": 58.399502115498386,
+        "mape": 2818.710057385594,
+        "max_error": 230.72203273530914,
+        "median_error": 55.3324871710233,
+        "p90_error": 112.02649959030944,
+        "p95_error": 130.92759369725317,
+        "correlation": -0.0034335570775574416
+      },
+      "als": {
+        "rmse": 59.18155566962215,
+        "mae": 42.7235973612316,
+        "mape": 3189.49595979416,
+        "max_error": 98.41491639819873,
+        "median_error": 30.614928704553463,
+        "p90_error": 91.50910946799483,
+        "p95_error": 92.02324169477701,
+        "correlation": -0.2863062971963839
+      }
+    }
+  }
+}

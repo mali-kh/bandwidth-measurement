@@ -45,6 +45,7 @@ class MatrixCompletion:
             Completed matrix
         """
         n = sparse_matrix.shape[0]
+        diag = np.eye(n, dtype=bool)
         X = sparse_matrix.copy()
 
         # Initialize missing entries with row/column means
@@ -64,12 +65,15 @@ class MatrixCompletion:
             # Reconstruct low-rank approximation
             X_lowrank = U @ np.diag(s_truncated) @ Vt
 
-            # Restore observed values
+            # Restore observed values and zero diagonal
             X = np.where(mask, sparse_matrix, X_lowrank)
+            X[diag] = 0
 
-            # Check convergence
-            diff = np.linalg.norm(X - prev_X, 'fro')
-            if diff < self.tol:
+            # Check convergence on unobserved entries only
+            unobs = ~mask & ~diag
+            diff = np.linalg.norm((X - prev_X)[unobs])
+            rel_diff = diff / (np.linalg.norm(X[unobs]) + 1e-10)
+            if rel_diff < self.tol:
                 print(f"SVD converged after {iteration + 1} iterations")
                 break
             prev_X = X.copy()
@@ -94,6 +98,7 @@ class MatrixCompletion:
             Completed matrix
         """
         n = sparse_matrix.shape[0]
+        diag = np.eye(n, dtype=bool)
         X = sparse_matrix.copy()
 
         # Initialize missing entries
@@ -120,13 +125,16 @@ class MatrixCompletion:
             # Reconstruct
             X_lowrank = W @ H
 
-            # Restore observed values
+            # Restore observed values and zero diagonal
             X = np.where(mask, sparse_matrix, X_lowrank)
-            X = np.maximum(X, 0)  # Ensure non-negative
+            X = np.maximum(X, 0)
+            X[diag] = 0
 
-            # Check convergence
-            diff = np.linalg.norm(X - prev_X, 'fro')
-            if diff < self.tol:
+            # Check convergence on unobserved entries only
+            unobs = ~mask & ~diag
+            diff = np.linalg.norm((X - prev_X)[unobs])
+            rel_diff = diff / (np.linalg.norm(X[unobs]) + 1e-10)
+            if rel_diff < self.tol:
                 print(f"NMF converged after {iteration + 1} iterations")
                 break
             prev_X = X.copy()
@@ -198,32 +206,33 @@ class MatrixCompletion:
         X = matrix.copy()
         n = X.shape[0]
 
-        # Compute row and column means from observed entries
-        row_means = np.zeros(n)
-        col_means = np.zeros(n)
+        # Exclude diagonal from calculations
+        diag = np.eye(n, dtype=bool)
+        obs_mask = mask & ~diag
+
+        global_mean = np.mean(X[obs_mask]) if np.any(obs_mask) else 0
+
+        # Compute row and column means from observed entries (excluding diagonal)
+        row_means = np.full(n, global_mean)
+        col_means = np.full(n, global_mean)
 
         for i in range(n):
-            observed = X[i, mask[i, :]]
-            row_means[i] = np.mean(observed) if len(observed) > 0 else 0
+            observed = X[i, obs_mask[i, :]]
+            if len(observed) > 0:
+                row_means[i] = np.mean(observed)
 
         for j in range(n):
-            observed = X[mask[:, j], j]
-            col_means[j] = np.mean(observed) if len(observed) > 0 else 0
+            observed = X[obs_mask[:, j], j]
+            if len(observed) > 0:
+                col_means[j] = np.mean(observed)
 
-        global_mean = np.mean(X[mask]) if np.any(mask) else 0
-
-        # Fill missing entries with average of row and column means
+        # Fill missing entries (excluding diagonal) with average of row and column means
         for i in range(n):
             for j in range(n):
-                if not mask[i, j]:
-                    if row_means[i] > 0 and col_means[j] > 0:
-                        X[i, j] = (row_means[i] + col_means[j]) / 2
-                    elif row_means[i] > 0:
-                        X[i, j] = row_means[i]
-                    elif col_means[j] > 0:
-                        X[i, j] = col_means[j]
-                    else:
-                        X[i, j] = global_mean
+                if i == j:
+                    X[i, j] = 0  # Diagonal is always 0
+                elif not mask[i, j]:
+                    X[i, j] = (row_means[i] + col_means[j]) / 2
 
         return X
 
@@ -244,22 +253,18 @@ def evaluate_completion(
     Returns:
         Dictionary with evaluation metrics
     """
-    if mask is not None:
-        # Evaluate only on unobserved entries
-        eval_mask = ~mask
-        true_vals = true_matrix[eval_mask]
-        est_vals = estimated_matrix[eval_mask]
-    else:
-        # Evaluate on all entries
-        true_vals = true_matrix.flatten()
-        est_vals = estimated_matrix.flatten()
-
-    # Remove diagonal (self-bandwidth)
     n = true_matrix.shape[0]
-    if mask is None:
-        diag_mask = np.eye(n, dtype=bool).flatten()
-        true_vals = true_vals[~diag_mask]
-        est_vals = est_vals[~diag_mask]
+    diag = np.eye(n, dtype=bool)
+
+    if mask is not None:
+        # Evaluate only on unobserved, non-diagonal entries
+        eval_mask = ~mask & ~diag
+    else:
+        # Evaluate on all non-diagonal entries
+        eval_mask = ~diag
+
+    true_vals = true_matrix[eval_mask]
+    est_vals = estimated_matrix[eval_mask]
 
     # Compute metrics
     errors = est_vals - true_vals

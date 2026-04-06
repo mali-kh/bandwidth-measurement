@@ -1,0 +1,17 @@
+{
+  "name": "independent_flows",
+  "description": "8 independent TCP flows with minimal link sharing. Most cross-pod flows use distinct core paths. Produces a roughly bimodal bandwidth distribution (near-0 or near-100 Mbps).",
+  "flows": [
+    {"src": 0,  "dst": 4,  "comment": "h1->h5, pod0->pod1"},
+    {"src": 1,  "dst": 5,  "comment": "h2->h6, pod0->pod1"},
+    {"src": 2,  "dst": 6,  "comment": "h3->h7, pod0->pod1"},
+    {"src": 4,  "dst": 8,  "comment": "h5->h9, pod1->pod2"},
+    {"src": 8,  "dst": 12, "comment": "h9->h13, pod2->pod3"},
+    {"src": 0,  "dst": 1,  "comment": "h1->h2, intra-pod0 same edge"},
+    {"src": 9,  "dst": 10, "comment": "h10->h11, intra-pod2 cross edge"},
+    {"src": 12, "dst": 15, "comment": "h13->h16, intra-pod3 cross edge"}
+  ],
+  "flow_duration_s": 600,
+  "stabilization_s": 10,
+  "netem_delay": "2ms"
+}

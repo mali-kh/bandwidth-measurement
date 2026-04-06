@@ -1,0 +1,25 @@
+{
+  "name": "dctcp_snapshot",
+  "description": "Frozen snapshot approach: concurrent flows drawn from DCTCP web search distribution, converted to long-running TCP streams. Each snapshot represents a realistic instant of datacenter traffic with stable congestion for consistent measurement.",
+  "traffic_type": "snapshot",
+  "flow_size_cdf": [
+    {"bytes": 0,        "cdf": 0.00},
+    {"bytes": 10000,    "cdf": 0.15},
+    {"bytes": 20000,    "cdf": 0.20},
+    {"bytes": 30000,    "cdf": 0.30},
+    {"bytes": 50000,    "cdf": 0.40},
+    {"bytes": 80000,    "cdf": 0.53},
+    {"bytes": 200000,   "cdf": 0.60},
+    {"bytes": 1000000,  "cdf": 0.70},
+    {"bytes": 2000000,  "cdf": 0.80},
+    {"bytes": 5000000,  "cdf": 0.90},
+    {"bytes": 10000000, "cdf": 0.97},
+    {"bytes": 30000000, "cdf": 1.00}
+  ],
+  "num_concurrent_flows": 30,
+  "num_snapshots": 5,
+  "flow_duration_s": 600,
+  "stabilization_s": 15,
+  "netem_delay": "1ms",
+  "source": "DCTCP (Alizadeh et al., SIGCOMM 2010), measured from Microsoft Bing datacenter"
+}

@@ -55,6 +55,42 @@ System that estimates full bandwidth matrix from ~10-20% active probes, with acc
 
 ---
 
+## Phase 1.5: GNN-Based Bandwidth Prediction
+
+### Goal
+Train a Graph Neural Network on synthetic bandwidth matrices (generated via TCP fair-share simulation) and evaluate whether it outperforms classical matrix completion (SVD/NMF/ALS) on real Mininet measurements.
+
+### Methods
+
+#### Method 1: Simulation-Based Training
+- Generate thousands of synthetic bandwidth matrices analytically using TCP fair-share model
+- No Mininet needed — given the topology + random flow placements, compute bandwidth per pair as: available_bw = min over links on path of (link_capacity / num_flows_on_link)
+- Train GNN on synthetic data, test on real Mininet ground truth
+- Fast iteration, large training set
+
+#### Method 2: Mininet Snapshot Training
+- Generate real ground truth snapshots via Mininet (frozen snapshot approach)
+- More realistic but slow (~10 min per snapshot)
+- Use for fine-tuning or validation after simulation-based pre-training
+
+#### Method 3: Hybrid (Simulation Pre-train + Mininet Fine-tune)
+- Pre-train on thousands of synthetic snapshots (Method 1)
+- Fine-tune on a handful of real Mininet snapshots (Method 2)
+- Best of both: large training set + real-world calibration
+
+### Architecture
+- **Input:** Topology graph (hosts + switches + links) with partial bandwidth observations as node features, link capacities as edge features
+- **Model:** GNN with message passing over the topology (3-5 layers to cover 5-hop cross-pod paths)
+- **Output:** For each host pair, predicted available bandwidth
+- **Training:** Supervised on synthetic/real ground truth matrices
+
+### Evaluation
+- Compare GNN predictions against SVD/NMF/ALS at same sampling rates (10%-70%)
+- Test generalization: train on synthetic, test on real Mininet measurements
+- Metrics: RMSE, MAE, correlation (same as matrix completion experiments)
+
+---
+
 ## Phase 2: Final - Passive Inference + Scheduler + Full Evaluation
 
 ### Goal

@@ -1,0 +1,25 @@
+{
+  "name": "dctcp_websearch",
+  "description": "Realistic datacenter traffic based on the DCTCP web search workload (Alizadeh et al., SIGCOMM 2010). Flow sizes sampled from the empirical CDF measured at Microsoft Bing's datacenter. ~53% of flows are under 80KB, ~97% under 10MB, max ~30MB. Generates continuous TCP flows between random host pairs at a target network load.",
+  "traffic_type": "dctcp_cdf",
+  "flow_size_cdf": [
+    {"bytes": 0,        "cdf": 0.00},
+    {"bytes": 10000,    "cdf": 0.15},
+    {"bytes": 20000,    "cdf": 0.20},
+    {"bytes": 30000,    "cdf": 0.30},
+    {"bytes": 50000,    "cdf": 0.40},
+    {"bytes": 80000,    "cdf": 0.53},
+    {"bytes": 200000,   "cdf": 0.60},
+    {"bytes": 1000000,  "cdf": 0.70},
+    {"bytes": 2000000,  "cdf": 0.80},
+    {"bytes": 5000000,  "cdf": 0.90},
+    {"bytes": 10000000, "cdf": 0.97},
+    {"bytes": 30000000, "cdf": 1.00}
+  ],
+  "target_load": 0.5,
+  "num_flows": 40,
+  "flow_duration_s": 600,
+  "stabilization_s": 15,
+  "netem_delay": "1ms",
+  "source": "DCTCP (Alizadeh et al., SIGCOMM 2010), measured from Microsoft Bing datacenter"
+}

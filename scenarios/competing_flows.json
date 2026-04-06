@@ -1,0 +1,21 @@
+{
+  "name": "competing_flows",
+  "description": "12 TCP flows designed to share edge uplinks and core paths, creating TCP fairness competition. Multiple flows funnel through the same edge switch uplinks (e11 gets 3 flows, e12/e21/e31/e41 get 2 each). Produces a richer bandwidth distribution with ~4 tiers: ~94, ~50, ~33, ~25 Mbps depending on contention level.",
+  "flows": [
+    {"src": 0,  "dst": 8,  "comment": "h1->h9, e11 uplink user 1, core path A"},
+    {"src": 1,  "dst": 12, "comment": "h2->h13, e11 uplink user 2, core path B"},
+    {"src": 0,  "dst": 6,  "comment": "h1->h7, e11 uplink user 3 (h1 sends two flows)"},
+    {"src": 2,  "dst": 10, "comment": "h3->h11, e12 uplink user 1"},
+    {"src": 3,  "dst": 14, "comment": "h4->h15, e12 uplink user 2"},
+    {"src": 4,  "dst": 8,  "comment": "h5->h9, e21 uplink user 1, competes at dst e31"},
+    {"src": 5,  "dst": 9,  "comment": "h6->h10, e21 uplink user 2, competes at dst e31"},
+    {"src": 8,  "dst": 4,  "comment": "h9->h5, e31 uplink user 1, reverse direction"},
+    {"src": 9,  "dst": 0,  "comment": "h10->h1, e31 uplink user 2, competes at dst e11"},
+    {"src": 12, "dst": 2,  "comment": "h13->h3, e41 uplink user 1"},
+    {"src": 13, "dst": 6,  "comment": "h14->h7, e41 uplink user 2, competes at dst e22"},
+    {"src": 14, "dst": 15, "comment": "h15->h16, intra-pod, uncontested baseline"}
+  ],
+  "flow_duration_s": 600,
+  "stabilization_s": 15,
+  "netem_delay": "2ms"
+}

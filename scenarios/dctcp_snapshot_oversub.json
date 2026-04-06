@@ -1,0 +1,12 @@
+{
+  "name": "dctcp_snapshot_oversub",
+  "description": "Frozen snapshot with 4:1 oversubscription (Jupiter Evolving). Same flow setup as dctcp_snapshot but on a realistic fat-tree with edge bottlenecks: host-edge 100Mbps, edge-agg 25Mbps, agg-core 25Mbps.",
+  "traffic_type": "snapshot",
+  "num_concurrent_flows": 30,
+  "num_snapshots": 1,
+  "sample_fractions": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+  "flow_duration_s": 600,
+  "stabilization_s": 15,
+  "netem_delay": "1ms",
+  "source": "DCTCP (Alizadeh et al., SIGCOMM 2010), topology modeled after Jupiter Evolving (SIGCOMM 2022)"
+}

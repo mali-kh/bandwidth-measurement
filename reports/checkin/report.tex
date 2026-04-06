@@ -1,0 +1,755 @@
+\documentclass[11pt, letterpaper]{article}
+
+% ---- Packages ----
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc, fit, backgrounds}
+\usepackage{enumitem}
+\usepackage[style=ieee, backend=biber]{biblatex}
+\usepackage{multirow}
+\usepackage{tabularx}
+
+% ---- Bibliography ----
+\addbibresource{references.bib}
+
+% ---- Macros ----
+\newcommand{\etal}{\textit{et~al.}}
+\newcommand{\ie}{\textit{i.e.}}
+\newcommand{\eg}{\textit{e.g.}}
+
+% ---- Title ----
+\title{%
+  \textbf{Sparse Bandwidth Estimation for\\Network-Aware DAG Scheduling}\\[6pt]
+  \large Checkin Report, CSCI~656
+}
+\author{Mohammadali Khodabandehlou\\
+  University of Southern California\\
+  \texttt{mk40089@usc.edu}\\[6pt]
+  Instructor: Prof.\ Ramesh Govindan
+}
+\date{April 2026}
+
+\begin{document}
+\maketitle
+
+% ============================================================
+\begin{abstract}
+Accurate knowledge of available bandwidth between hosts is essential for
+network-aware task scheduling in data centers, yet full-mesh active probing
+scales as $O(N^2)$ and can itself congest the network it seeks to measure.
+We investigate whether \emph{sparse active measurements} combined with
+\emph{matrix completion} can accurately recover the full $N\!\times\!N$
+bandwidth matrix from a small fraction of pairwise probes.
+Through a series of experiments on Mininet-emulated fat-tree topologies,
+we discover that \emph{intrusive} measurement tools like iperf fundamentally
+distort the bandwidth they seek to measure, because the probe traffic
+itself competes for link capacity.
+Switching to SPRUCE, a lightweight non-intrusive packet-pair technique,
+resolves this issue: on a 32-host Clos topology with 100~concurrent flows,
+Alternating Least Squares (ALS) matrix completion achieves $0.90$
+correlation with ground truth from only $20\%$ of pairwise measurements,
+reducing overhead by $80\%$, and $0.95$ correlation at $50\%$ sampling.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}\label{sec:intro}
+
+In data center networks, task scheduling for Directed Acyclic Graphs (DAGs)
+depends heavily on the available bandwidth between nodes.  To make optimal
+placement decisions, the scheduler requires an up-to-date
+$N \times N$ bandwidth matrix, where entry $(i,j)$ records the available
+bandwidth from host~$i$ to host~$j$.  Active measurement tools such as
+iperf and packet trains~\cite{jain2002pathload} provide accurate estimates
+but are intrusive: a full-mesh scan of $N$ hosts requires $N(N-1)$
+measurements, and as $N$ grows the monitoring traffic itself can congest
+the network.
+
+We propose exploiting the \emph{spatial sparsity} inherent in datacenter
+bandwidth matrices.  Because bandwidth correlations arise from shared
+topology and bottleneck links, these matrices tend to exhibit low-rank
+structure~\cite{lakhina2004structural, tune2013primer}.  This means that a
+small number of measured entries can, in principle, determine the entire
+matrix via \emph{matrix completion}~\cite{candes2009exact}.
+
+A key finding of this work is that the choice of measurement tool matters
+as much as the completion algorithm.  Our initial experiments using iperf
+(a standard TCP throughput tool) produced moderate results, with
+correlation plateauing around $0.86$ even at $50\%$ sampling.  We traced
+this to a fundamental problem: iperf creates a full TCP flow to measure
+each pair, which \emph{competes for bandwidth} with the existing traffic,
+distorting both the measured pair and every other flow sharing those links.
+Switching to SPRUCE~\cite{strauss2003spruce}, a non-intrusive packet-pair
+technique that observes available bandwidth without consuming it,
+dramatically improved results.
+
+Our contributions in this checkin are:
+\begin{enumerate}[nosep]
+  \item A Mininet-based experimental framework with fat-tree topologies,
+        configurable oversubscription, and realistic traffic generation.
+  \item Implementation and evaluation of three matrix completion methods
+        (SVD, NMF, ALS) across multiple traffic scenarios.
+  \item The finding that intrusive measurement tools (iperf) fundamentally
+        limit matrix completion accuracy by perturbing the network state
+        during measurement.
+  \item Demonstration that non-intrusive probing (SPRUCE) combined with
+        ALS achieves $0.90$ correlation at $20\%$ sampling on a 32-host
+        topology with 100~concurrent flows.
+\end{enumerate}
+
+% ============================================================
+\section{Background and Related Work}\label{sec:related}
+
+\subsection{Low-Rank Structure in Network Matrices}
+
+Lakhina~\etal~\cite{lakhina2004structural} performed the first systematic PCA
+analysis of origin-destination flow matrices from the Abilene and
+Sprint-Europe backbone networks, finding that traffic matrices have an
+intrinsic dimension of only 5 to 10 eigenflows.  Tune and
+Roughan~\cite{tune2013primer} later attributed this low-rank structure to the
+\emph{gravity model}: traffic between two points is roughly proportional to
+the product of their total volumes, yielding a rank-1 dominant component with
+small-rank perturbations.
+
+\subsection{Matrix Completion}
+
+Cand\`{e}s and Recht~\cite{candes2009exact} proved that an $n \times n$
+matrix of rank~$r$ can be exactly recovered from $O(n \cdot r \cdot
+\log n)$ randomly sampled entries via nuclear-norm minimization, provided
+the matrix satisfies an incoherence condition.  For our setting
+($n = 32$, $r \approx 2$), this implies roughly $222$ of the $992$ entries
+suffice, approximately $22\%$ sampling.  In practice, iterative
+factorization methods often succeed with fewer samples.
+
+Zhang~\etal~\cite{zhang2009spatio} proposed Sparsity Regularized Matrix
+Factorization (SRMF) for traffic matrix interpolation, demonstrating
+recovery with up to 98\% missing entries on backbone networks.
+More recently, INT-MC~\cite{intmc2025} applied matrix completion to in-band
+network telemetry, achieving full link-state visibility with only 16\%
+of the measurement overhead.
+
+\subsection{NMF for Network Tomography}
+
+Non-negative Matrix Factorization (NMF)~\cite{lee1999nmf} is a natural fit
+for bandwidth matrices, which are inherently non-negative.  NMF has been
+applied to network tomography~\cite{nmftomo2010} and traffic flow
+estimation~\cite{structnmf2021} with spatial and temporal constraints.
+
+\subsection{Active Bandwidth Estimation}
+
+SPRUCE~\cite{strauss2003spruce} estimates available bandwidth using
+precisely-timed packet pairs: the sender transmits two packets back-to-back,
+and the receiver measures the inter-packet gap dispersion to infer the
+fraction of link capacity consumed by cross-traffic.  Critically, the probe
+packets are small enough that they do not meaningfully load the network,
+making SPRUCE a \emph{non-intrusive} measurement technique.
+
+% ============================================================
+\section{System Design}\label{sec:design}
+
+\subsection{Network Topology}
+
+We use two Mininet-emulated topologies in our experiments:
+
+\paragraph{16-host fat-tree ($k = 4$).}
+16~hosts organized in 4~pods, with 8~edge, 8~aggregation, and 4~core
+switches.  We tested both a 1:1 configuration (all links 100\,Mbps) and a
+$4{:}1$ oversubscribed configuration matching Google's Jupiter
+Evolving~\cite{jupiter2022} (host-edge: 100\,Mbps, edge-agg: 25\,Mbps,
+agg-core: 25\,Mbps).  Used for initial iperf-based experiments.
+
+\paragraph{32-host Clos.}
+32~hosts across 8~ToR switches, 4~aggregation switches, and 4~spine
+switches.  Host-ToR and ToR-agg links at 10\,Mbps, agg-spine at 40\,Mbps.
+Used for the SPRUCE-based primary experiment.
+Figure~\ref{fig:fattree} illustrates the $4{:}1$ oversubscribed fat-tree
+configuration.
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    host/.style={rectangle, draw, fill=blue!10, minimum width=0.7cm, minimum height=0.5cm, font=\scriptsize},
+    edge/.style={rectangle, draw, fill=orange!20, minimum width=1cm, minimum height=0.5cm, font=\scriptsize},
+    agg/.style={rectangle, draw, fill=green!20, minimum width=1cm, minimum height=0.5cm, font=\scriptsize},
+    core/.style={rectangle, draw, fill=red!20, minimum width=1cm, minimum height=0.5cm, font=\scriptsize},
+    link100/.style={-, thick, blue!60},
+    link25/.style={-, thick, red!60},
+    >=Stealth
+]
+
+% Core switches
+\foreach \i in {1,...,4} {
+    \node[core] (c\i) at ({(\i-1)*3.2 + 1.6}, 6) {Core \i};
+}
+
+% Pods
+\foreach \p in {0,...,3} {
+    \pgfmathsetmacro{\xoff}{\p * 3.8}
+
+    % Aggregation switches
+    \node[agg] (a\p1) at ({\xoff + 0.7}, 4.2) {\scriptsize Agg};
+    \node[agg] (a\p2) at ({\xoff + 2.5}, 4.2) {\scriptsize Agg};
+
+    % Edge switches
+    \node[edge] (e\p1) at ({\xoff + 0.7}, 2.5) {\scriptsize Edge};
+    \node[edge] (e\p2) at ({\xoff + 2.5}, 2.5) {\scriptsize Edge};
+
+    % Hosts
+    \pgfmathtruncatemacro{\h}{\p * 4 + 1}
+    \pgfmathtruncatemacro{\hh}{\p * 4 + 2}
+    \pgfmathtruncatemacro{\hhh}{\p * 4 + 3}
+    \pgfmathtruncatemacro{\hhhh}{\p * 4 + 4}
+    \node[host] (h\h) at ({\xoff + 0.0}, 0.8) {h\h};
+    \node[host] (h\hh) at ({\xoff + 1.1}, 0.8) {h\hh};
+    \node[host] (h\hhh) at ({\xoff + 2.0}, 0.8) {h\hhh};
+    \node[host] (h\hhhh) at ({\xoff + 3.1}, 0.8) {h\hhhh};
+
+    % Host-Edge links (100 Mbps)
+    \draw[link100] (h\h) -- (e\p1);
+    \draw[link100] (h\hh) -- (e\p1);
+    \draw[link100] (h\hhh) -- (e\p2);
+    \draw[link100] (h\hhhh) -- (e\p2);
+
+    % Edge-Agg links (25 Mbps)
+    \draw[link25] (e\p1) -- (a\p1);
+    \draw[link25] (e\p1) -- (a\p2);
+    \draw[link25] (e\p2) -- (a\p1);
+    \draw[link25] (e\p2) -- (a\p2);
+
+    % Pod label
+    \node[font=\footnotesize\bfseries, color=gray] at ({\xoff + 1.6}, 0.1) {Pod \p};
+}
+
+% Agg-Core links (25 Mbps)
+\foreach \p in {0,...,3} {
+    \pgfmathtruncatemacro{\c1}{\p + 1}
+    % Connect agg1 to core 1,2 and agg2 to core 3,4
+    \draw[link25] (a\p1) -- (c1);
+    \draw[link25] (a\p1) -- (c2);
+    \draw[link25] (a\p2) -- (c3);
+    \draw[link25] (a\p2) -- (c4);
+}
+
+% Legend
+\node[font=\scriptsize] at (0.5, 7) {Legend:};
+\draw[link100] (2.0, 7) -- (3.0, 7) node[right, font=\scriptsize] {100\,Mbps};
+\draw[link25]  (5.5, 7) -- (6.5, 7) node[right, font=\scriptsize] {25\,Mbps};
+
+\end{tikzpicture}
+}
+\caption{Fat-tree topology ($k=4$) with $4{:}1$ oversubscription.  16~hosts
+across 4~pods connect through 20~switches (8~edge, 8~aggregation, 4~core).
+Host-to-edge links are 100\,Mbps; all uplinks are 25\,Mbps.}
+\label{fig:fattree}
+\end{figure}
+
+\subsection{Traffic Generation}
+
+All scenarios use the \emph{frozen snapshot} methodology
+(Section~\ref{sec:snapshot}): long-running TCP flows are started between
+randomly chosen host pairs, TCP is allowed to stabilize, and all
+measurements are taken while the traffic state is held constant.
+
+\subsection{Frozen Snapshot Methodology}\label{sec:snapshot}
+
+A key challenge in evaluating bandwidth matrix estimation is obtaining a
+\emph{consistent} ground truth.  Sequential measurements can take many
+minutes for all host pairs, during which dynamic traffic can shift the
+network state.
+
+We address this with a \emph{frozen snapshot} approach (Figure~\ref{fig:methodology}):
+\begin{enumerate}[nosep]
+  \item Sample $K$ source-destination pairs uniformly at random.
+  \item Start each as a long-running TCP flow (600\,s).
+  \item Wait for TCP to stabilize (${\sim}15$\,s).
+  \item Measure the full ground truth matrix sequentially under this stable
+        traffic state.
+  \item Stop all flows and repeat for the next snapshot.
+\end{enumerate}
+
+Matrix completion is then evaluated \emph{offline}: we subsample entries
+from the ground truth matrix at various rates and test whether the
+completion algorithms can reconstruct the missing entries.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, fill=blue!8, minimum width=2.2cm,
+                  minimum height=0.8cm, font=\small, align=center,
+                  rounded corners=3pt},
+    arrow/.style={-{Stealth[length=6pt]}, thick},
+    label/.style={font=\scriptsize, color=gray}
+]
+% Blocks
+\node[block] (flows) at (0,0) {Start $K$\\random flows};
+\node[block] (stab) at (3.2,0) {Wait for\\stabilization};
+\node[block] (gt) at (6.4,0) {Measure full\\ground truth};
+\node[block] (stop) at (9.6,0) {Stop flows};
+
+% Below: offline evaluation
+\node[block, fill=green!8] (sample) at (3.2,-1.8) {Subsample\\at rate $f$};
+\node[block, fill=green!8] (complete) at (6.4,-1.8) {Matrix\\completion};
+\node[block, fill=green!8] (eval) at (9.6,-1.8) {Evaluate\\vs.~ground truth};
+
+% Arrows
+\draw[arrow] (flows) -- (stab);
+\draw[arrow] (stab) -- (gt);
+\draw[arrow] (gt) -- (stop);
+\draw[arrow] (gt) -- (sample) node[midway, right, label] {offline};
+\draw[arrow] (sample) -- (complete);
+\draw[arrow] (complete) -- (eval);
+
+% Loop arrow
+\draw[arrow, dashed] (stop.north) -- ++(0, 0.5) -| (flows.north)
+    node[midway, above, label] {repeat for next snapshot};
+
+\end{tikzpicture}
+\caption{Frozen snapshot methodology.  Each snapshot creates a stable
+traffic state for consistent ground truth measurement.  Matrix completion
+is evaluated offline by subsampling from the ground truth.}
+\label{fig:methodology}
+\end{figure}
+
+\subsection{Matrix Completion Methods}\label{sec:methods}
+
+Given a partially observed bandwidth matrix $\mathbf{B} \in
+\mathbb{R}^{N \times N}$ with observation mask $\mathbf{M} \in \{0,1\}^{N
+\times N}$, we seek a completed matrix $\hat{\mathbf{B}}$ that is close to
+the true (unobserved) ground truth.  We implement three methods:
+
+\paragraph{SVD (Soft-Impute).}
+Iterative imputation via truncated Singular Value Decomposition.  At each
+iteration: (1)~compute rank-$r$ SVD of the current estimate,
+(2)~project onto the rank-$r$ subspace,
+(3)~restore observed entries from $\mathbf{B}$.
+Repeat until convergence.
+
+\paragraph{NMF (Non-negative Matrix Factorization).}
+Factorize $\hat{\mathbf{B}} \approx \mathbf{W}\mathbf{H}$ where
+$\mathbf{W} \in \mathbb{R}_{\geq 0}^{N \times r}$ and $\mathbf{H} \in
+\mathbb{R}_{\geq 0}^{r \times N}$, minimizing $\|\mathbf{M} \odot
+(\mathbf{B} - \mathbf{W}\mathbf{H})\|_F^2$.
+NMF naturally enforces bandwidth non-negativity.
+
+\paragraph{ALS (Alternating Least Squares).}
+Factorize $\hat{\mathbf{B}} \approx \mathbf{U}\mathbf{V}^T$ and
+alternately solve for $\mathbf{U}$ (fixing $\mathbf{V}$) and
+$\mathbf{V}$ (fixing $\mathbf{U}$) via weighted least squares, with
+$L_2$ regularization to prevent overfitting:
+\begin{equation}
+  \min_{\mathbf{U}, \mathbf{V}} \sum_{(i,j) \in \Omega}
+  \left(B_{ij} - \mathbf{u}_i^T \mathbf{v}_j\right)^2
+  + \lambda \left(\|\mathbf{U}\|_F^2 + \|\mathbf{V}\|_F^2\right)
+  \label{eq:als}
+\end{equation}
+where $\Omega = \{(i,j) : M_{ij} = 1\}$ is the set of observed entries.
+
+\subsection{Evaluation Metrics}
+
+We report three metrics computed on \emph{unobserved} entries only:
+\begin{itemize}[nosep]
+  \item \textbf{RMSE} (Root Mean Square Error): $\sqrt{\frac{1}{|\bar{\Omega}|}
+    \sum_{(i,j) \in \bar{\Omega}} (B_{ij} - \hat{B}_{ij})^2}$
+  \item \textbf{MAE} (Mean Absolute Error): $\frac{1}{|\bar{\Omega}|}
+    \sum_{(i,j) \in \bar{\Omega}} |B_{ij} - \hat{B}_{ij}|$
+  \item \textbf{Correlation}: Pearson correlation coefficient between
+    $\{B_{ij}\}$ and $\{\hat{B}_{ij}\}$ for $(i,j) \in \bar{\Omega}$.
+\end{itemize}
+where $\bar{\Omega}$ is the set of unobserved entries.
+
+% ============================================================
+\section{Initial Experiments with iperf}\label{sec:iperf}
+
+Our initial experiments used iperf3 TCP throughput tests to measure
+bandwidth between host pairs.  We ran four scenarios on the 16-host
+fat-tree topology, using the frozen snapshot methodology to ensure
+consistent ground truth.
+
+\subsection{Scenarios and Results}
+
+\paragraph{Independent Flows (1:1 topology, 8 flows).}
+Non-overlapping host pairs with minimal link sharing.  The bimodal
+bandwidth distribution (${\sim}0$ or ${\sim}100$\,Mbps) was
+well-captured by rank-2 ALS, achieving $0.96$ correlation at 70\%
+sampling.
+
+\paragraph{Competing Flows (1:1 topology, 12 flows).}
+Flows sharing edge uplinks, creating approximately four bandwidth tiers.
+Rank-8 ALS achieved $0.87$ correlation at 70\% sampling.
+
+\paragraph{DCTCP WebSearch (1:1 topology, dynamic flows).}
+Flow sizes sampled from the empirical CDF measured at Microsoft Bing's
+datacenter~\cite{alizadeh2010dctcp}.  The nearly saturated bandwidth
+($\mu = 90.8$\,Mbps, $\sigma = 13.5$\,Mbps) provided little variation
+for completion algorithms to exploit.
+
+\paragraph{Oversubscribed Snapshot (4:1 topology, 30 flows).}
+Thirty concurrent TCP flows on the oversubscribed topology.  Table~\ref{tab:iperf-results}
+summarizes the results.  ALS consistently outperformed SVD and NMF, but
+correlation plateaued around $0.86$ to $0.88$ even at high sampling rates.
+
+\begin{table}[t]
+\centering
+\caption{iperf-based matrix completion results on oversubscribed fat-tree
+(16~hosts, 30 flows, rank $= 4$).  Ground truth: mean $= 39.1$\,Mbps,
+std $= 42.9$\,Mbps.}
+\label{tab:iperf-results}
+\begin{tabular}{@{}c ccc c@{}}
+\toprule
+& \multicolumn{3}{c}{RMSE (Mbps)} & Corr.\ \\
+\cmidrule(lr){2-4} \cmidrule(l){5-5}
+Sampling & SVD & NMF & ALS & ALS \\
+\midrule
+10\%  & 35.7 & 43.0 & 41.1 & 0.48 \\
+20\%  & 36.2 & 33.9 & 34.5 & 0.62 \\
+30\%  & 30.0 & 37.3 & 31.0 & 0.69 \\
+50\%  & 29.1 & 29.9 & 24.5 & 0.86 \\
+70\%  & 30.2 & 28.3 & 20.3 & 0.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The Problem with Intrusive Measurement}\label{sec:iperf-problem}
+
+While these results showed that matrix completion is viable, the moderate
+correlation values were puzzling: even at 70\% sampling (168 of 240~pairs
+observed), ALS could not exceed $0.88$ correlation.  We identified the
+root cause as the \textbf{intrusiveness of iperf itself}.
+
+When iperf measures available bandwidth between hosts $i$ and $j$, it
+creates a full TCP flow that saturates the path.  This has two
+consequences:
+
+\begin{enumerate}[nosep]
+  \item \textbf{The measured pair is distorted.}  iperf reports the
+    throughput its own flow achieves while competing with existing traffic,
+    not the bandwidth that was available \emph{before} the probe started.
+  \item \textbf{Other flows are distorted.}  The probe flow consumes
+    bandwidth on every link along its path, changing the congestion state
+    experienced by all other flows sharing those links.  This means
+    measuring pair $(i,j)$ can change the true available bandwidth of
+    pairs $(k,l)$ that share links with the $(i,j)$ path.
+\end{enumerate}
+
+Even in the frozen snapshot methodology, where the ground truth is
+measured once and completion is evaluated offline, the ground truth itself
+is collected via sequential iperf probes.  Each probe perturbs the network
+state for subsequent probes, producing a ground truth matrix that is
+internally inconsistent.  The matrix completion algorithms are then asked
+to reconstruct a matrix that was never simultaneously true.
+
+Figure~\ref{fig:iperf-gt} shows a representative ground truth matrix
+collected with iperf.  While the pod structure is visible, the bandwidth
+values exhibit considerable noise and asymmetry that arise from the
+measurement interference.
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[t]{0.58\linewidth}
+    \includegraphics[width=\linewidth]{../../ground_truth_snap0.png}
+    \caption{iperf ground truth (Mbps).}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.38\linewidth}
+    \includegraphics[width=\linewidth]{../../flow_placement_snap0.png}
+    \caption{Flow placement.}
+\end{subfigure}
+\caption{Ground truth collected with iperf on the $4{:}1$ oversubscribed
+fat-tree (30~DCTCP flows).  Each iperf probe competes with background
+traffic, introducing measurement artifacts and asymmetry.}
+\label{fig:iperf-gt}
+\end{figure}
+
+% ============================================================
+\section{Shift to Non-Intrusive Measurement}\label{sec:spruce}
+
+\subsection{SPRUCE: Packet-Pair Probing}
+
+To address the intrusiveness problem, we implemented
+SPRUCE (Self-Loading Periodic Streams for Available Bandwidth
+Estimation)~\cite{strauss2003spruce}, a packet-pair probing technique.
+SPRUCE sends precisely-timed UDP probe pairs at the bottleneck link
+capacity and estimates available bandwidth from the inter-packet gap
+dispersion:
+\begin{equation}
+  A = C \cdot \left(1 - \frac{g_{\text{out}} - g_{\text{in}}}{g_{\text{in}}}\right)
+\end{equation}
+where $C$ is the bottleneck link capacity, $g_{\text{in}}$ is the
+controlled input gap, and $g_{\text{out}}$ is the measured output gap.
+
+The key advantage is that SPRUCE probe packets are small (1000~bytes)
+and infrequent, so they do not meaningfully load the network.  The
+measurement \emph{observes} the available bandwidth without \emph{consuming}
+it, producing ground truth values that are not distorted by the measurement
+process itself.
+
+\subsection{Experimental Setup}
+
+We deployed SPRUCE on a larger 32-host Clos topology (8~ToR, 4~aggregation,
+4~spine switches) with 100~concurrent TCP flows.  Each measurement used
+200~probe pairs per host pair.  The full $32 \times 32$ ground truth
+matrix (992~directed pairs) was measured sequentially.
+
+\subsection{Primary Results}\label{sec:spruce-results}
+
+Table~\ref{tab:spruce-results} and Figure~\ref{fig:spruce-accuracy} present
+the SPRUCE-based results.  The improvement over iperf is dramatic: ALS
+achieves $0.90$ correlation at just $20\%$ sampling and $0.95$ at $50\%$.
+
+\begin{table}[t]
+\centering
+\caption{SPRUCE-based matrix completion results on 32-host Clos topology
+(100~concurrent flows, rank $= 2$).  Ground truth: mean $= 9.96$\,Mbps.}
+\label{tab:spruce-results}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+Sampling & RMSE (Mbps) & MAE (Mbps) & Corr.\ \\
+\midrule
+10\%  & 3.95 & 2.70 & 0.71 \\
+20\%  & 2.03 & 1.29 & 0.90 \\
+30\%  & 1.72 & 1.02 & 0.93 \\
+40\%  & 1.64 & 0.95 & 0.94 \\
+50\%  & 1.51 & 0.85 & 0.95 \\
+60\%  & 1.60 & 0.91 & 0.94 \\
+70\%  & 1.62 & 0.92 & 0.94 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../../results/comparison/spruce_accuracy_vs_sparsity.png}
+\caption{SPRUCE: reconstruction error and correlation vs.\ sampling
+fraction (32~hosts, 100~flows, rank $= 2$).  ALS reaches $0.90$
+correlation at just $20\%$ sampling.}
+\label{fig:spruce-accuracy}
+\end{figure}
+
+\subsection{Why SPRUCE Produces Better Results}
+
+Figure~\ref{fig:iperf-vs-spruce} directly compares iperf and SPRUCE
+measurements combined with ALS.  At every sampling rate, SPRUCE
+substantially outperforms iperf.  The gap is largest at low sampling rates,
+where the consistency of the ground truth matters most: with fewer
+observations, the completion algorithm is more sensitive to noise in the
+observed entries.
+
+The improvement is not simply due to the larger topology.  The fundamental
+difference is that SPRUCE produces a \emph{self-consistent} ground truth
+matrix: measuring pair $(i,j)$ does not change the true bandwidth of pair
+$(k,l)$.  The matrix completion algorithms can then exploit the genuine
+low-rank structure of the bandwidth matrix without being confounded by
+measurement artifacts.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{../../results/comparison/iperf_vs_spruce.png}
+\caption{Intrusive (iperf) vs.\ non-intrusive (SPRUCE) measurement
+combined with ALS matrix completion.  SPRUCE's non-intrusive probing
+produces a consistent ground truth, enabling substantially higher
+completion accuracy at all sampling rates.}
+\label{fig:iperf-vs-spruce}
+\end{figure}
+
+\subsection{Overhead Reduction}
+
+Table~\ref{tab:spruce-overhead} and Figure~\ref{fig:spruce-overhead}
+quantify the accuracy/overhead trade-off with SPRUCE.
+
+\begin{table}[t]
+\centering
+\caption{SPRUCE measurement overhead vs.\ ALS accuracy (rank $= 2$, 32~hosts).}
+\label{tab:spruce-overhead}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+Sampling & Probes & Reduction & RMSE & Corr.\ \\
+\midrule
+10\% &   99 & 90\% & 3.95 & 0.71 \\
+20\% &  198 & 80\% & 2.03 & 0.90 \\
+30\% &  298 & 70\% & 1.72 & 0.93 \\
+50\% &  496 & 50\% & 1.51 & 0.95 \\
+70\% &  694 & 30\% & 1.62 & 0.94 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $20\%$ sampling (198~probes out of 992), ALS achieves $0.90$
+correlation with $80\%$ overhead reduction.  This is a practical operating
+point: the scheduler obtains a high-quality estimate of the full bandwidth
+matrix while measuring fewer than 1~in~5 host pairs.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{../../results/comparison/spruce_overhead_tradeoff.png}
+\caption{SPRUCE accuracy/overhead trade-off.  At $20\%$ sampling,
+ALS achieves $0.90$ correlation with $80\%$ overhead reduction.}
+\label{fig:spruce-overhead}
+\end{figure}
+
+\subsection{SPRUCE Ground Truth Visualization}
+
+Figure~\ref{fig:spruce-gt} shows the SPRUCE measurement results on the
+32-host Clos topology.  Compared to the iperf ground truth
+(Figure~\ref{fig:iperf-gt}), the SPRUCE matrix is cleaner and more
+symmetric, reflecting the true available bandwidth without measurement
+interference.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../../matrices_100flows.png}
+\caption{SPRUCE measurement results on a 32-host Clos topology with
+100~concurrent flows.  Left: flow placement.  Center: SPRUCE available
+bandwidth estimates.  Right: congested (red) vs.\ available (green)
+classification.}
+\label{fig:spruce-gt}
+\end{figure}
+
+% ============================================================
+\section{Additional Findings}\label{sec:findings}
+
+\subsection{Effect of Rank}
+
+Across all experiments, we observed that the optimal rank parameter for
+matrix completion corresponds to the complexity of the traffic pattern.
+Table~\ref{tab:rank-traffic} summarizes this relationship from the iperf
+experiments.  Simple bimodal traffic (2~tiers) needs only rank~2, while
+multi-tier contention requires rank~8.  The SPRUCE experiment achieved
+best results at rank~2, consistent with the observation that TCP
+fair-sharing on a structured topology produces bandwidth matrices with
+very low effective rank.
+
+\begin{table}[t]
+\centering
+\caption{Optimal rank varies with traffic pattern complexity (iperf
+experiments, 70\% sampling).}
+\label{tab:rank-traffic}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Scenario & BW Tiers & Best Rank & RMSE & Corr.\ \\
+\midrule
+Independent (8 flows) & 2 (bimodal) & 2 & 11.5 & 0.964 \\
+Competing (12 flows) & $\sim$4 & 8 & 23.3 & 0.869 \\
+DCTCP Snapshot (30 flows) & continuous & 8 & 22.6 & 0.865 \\
+SPRUCE (100 flows) & continuous & 2 & 1.62 & 0.938 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Methodology Evolution}
+
+Arriving at the frozen snapshot methodology with SPRUCE probing required
+iterating through several failed approaches:
+
+\paragraph{Approach 1: Dynamic Traffic (Failed).}
+Random background flows changing every 5~seconds.  The congestion pattern
+shifted during measurement, producing inconsistent ground truth.
+
+\paragraph{Approach 2: Static Flows with iperf (Partial).}
+8 to 12 fixed TCP flows with iperf measurement.  Stable traffic, but bimodal
+bandwidth distribution and intrusive measurement.
+
+\paragraph{Approach 3: DCTCP Short Flows (Failed).}
+Flows sampled from the DCTCP CDF finished before measurement began.
+
+\paragraph{Approach 4: Frozen Snapshots with iperf (Partial).}
+DCTCP-distributed long-running flows with iperf measurement.  Consistent
+traffic state, but iperf intrusiveness limited accuracy.
+
+\paragraph{Approach 5: Frozen Snapshots with SPRUCE (Current).}
+Non-intrusive SPRUCE probing on frozen snapshots.  Produces consistent,
+undistorted ground truth and achieves the best matrix completion results.
+
+% ============================================================
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Why ALS Outperforms SVD and NMF}
+
+ALS minimizes the reconstruction error \emph{only on observed entries}
+(Equation~\ref{eq:als}), with regularization preventing overfitting.
+SVD's iterative imputation, by contrast, repeatedly fills missing entries
+with the current estimate and then factorizes the full matrix, which can
+propagate errors from poor initial imputations.  NMF's non-negativity
+constraint, while theoretically appealing for bandwidth matrices, appears
+to over-constrain the factorization when the underlying rank structure is
+complex, leading to higher RMSE.
+
+\subsection{Intrusive vs.\ Non-Intrusive Measurement}
+
+The most important finding of this work is that the choice of measurement
+tool has a larger impact on matrix completion quality than the choice of
+completion algorithm.  Switching from iperf to SPRUCE improved ALS
+correlation at 20\% sampling from $0.62$ to $0.90$, a far larger gain
+than switching from SVD to ALS at the same sampling rate.
+
+This has practical implications: a system designer choosing between
+investing effort in a better completion algorithm versus a less intrusive
+measurement tool should prioritize the latter.
+
+\subsection{Limitations}
+
+\begin{enumerate}[nosep]
+  \item \textbf{SPRUCE measurement time:} Sequential SPRUCE measurement of
+    992~pairs took over 4.5~hours.  Parallelized or batched probing would
+    be needed for practical deployment.
+  \item \textbf{Offline evaluation:} We evaluate completion by subsampling
+    from the ground truth.  Online evaluation (measuring only the sparse
+    set and completing in real time) remains future work.
+  \item \textbf{Random sampling:} We use uniform random sampling.
+    Structured strategies (\eg, prioritizing cross-pod pairs or
+    using adaptive sampling~\cite{wang2015sequential}) could improve
+    accuracy at low sampling rates.
+\end{enumerate}
+
+% ============================================================
+\section{Future Work: Phase~2}\label{sec:future}
+
+Phase~2 will extend this framework along four axes:
+
+\begin{enumerate}[nosep]
+  \item \textbf{eBPF passive signal collection.}  Attach eBPF programs
+    to collect RTT, retransmission counts, and packet drops as
+    lightweight bandwidth proxies.
+  \item \textbf{Path-to-link tomography.}  Correlate end-to-end passive
+    signals across overlapping paths to identify per-link bottlenecks.
+  \item \textbf{Hybrid active + passive.}  Use passive signals as the
+    default decision signal, triggering active probes only when passive
+    scores are ambiguous or indicate a regime change.
+  \item \textbf{Task-aware scheduling.}  Integrate with a DAG scheduler
+    that probes only the links relevant to pending task placements
+    (application sparsity), further reducing measurement overhead.
+\end{enumerate}
+
+% ============================================================
+\section{Conclusion}\label{sec:conclusion}
+
+We have demonstrated that matrix completion can substantially reduce the
+measurement overhead required to estimate datacenter bandwidth matrices,
+but that the \emph{measurement tool itself} is a critical design choice.
+Initial experiments with iperf showed that intrusive TCP-based probing
+distorts the bandwidth matrix it seeks to measure: each probe competes for
+link capacity, producing an internally inconsistent ground truth that
+limits completion accuracy to ${\sim}0.88$ correlation even at 70\%
+sampling.
+
+Switching to SPRUCE, a non-intrusive packet-pair technique, resolved this
+issue.  On a 32-host Clos topology with 100~concurrent flows, ALS matrix
+completion with SPRUCE measurements achieves $0.90$~correlation from only
+$20\%$ of pairwise probes (80\% overhead reduction) and $0.95$ from $50\%$.
+These results establish that sparse, non-intrusive bandwidth estimation is
+a practical approach for network-aware scheduling, and provide a foundation
+for the Phase~2 hybrid system combining active probing with passive
+inference.
+
+% ============================================================
+\printbibliography
+
+\end{document}
